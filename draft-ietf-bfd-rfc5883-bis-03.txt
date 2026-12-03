@@ -1,0 +1,560 @@
+
+
+
+
+BFD Working Group                                                D. Katz
+Internet-Draft                                                       HPE
+Obsoletes: 5883 (if approved)                                    D. Ward
+Intended status: Standards Track                                        
+Expires: 4 June 2027                                         X. Min, Ed.
+                                                               ZTE Corp.
+                                                         1 December 2026
+
+
+      Bidirectional Forwarding Detection (BFD) for Multihop Paths
+                     draft-ietf-bfd-rfc5883-bis-03
+
+Abstract
+
+   This document describes the use of the Bidirectional Forwarding
+   Detection (BFD) protocol over multihop paths, including
+   unidirectional links.
+
+   This document obsoletes RFC 5883.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 4 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+
+
+
+
+
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 1]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction  . . . . . . . . . . . . . . . . . . . . . . . .   2
+     1.1.  Conventions Used in This Document . . . . . . . . . . . .   3
+   2.  Applicability . . . . . . . . . . . . . . . . . . . . . . . .   3
+   3.  Issues  . . . . . . . . . . . . . . . . . . . . . . . . . . .   3
+   4.  Demultiplexing Packets  . . . . . . . . . . . . . . . . . . .   4
+     4.1.  Totally Arbitrary Paths . . . . . . . . . . . . . . . . .   4
+     4.2.  Out-of-Band Discriminator Signaling . . . . . . . . . . .   4
+     4.3.  Unidirectional Links  . . . . . . . . . . . . . . . . . .   5
+   5.  Encapsulation . . . . . . . . . . . . . . . . . . . . . . . .   5
+   6.  Authentication  . . . . . . . . . . . . . . . . . . . . . . .   6
+   7.  IANA Considerations . . . . . . . . . . . . . . . . . . . . .   6
+   8.  Security Considerations . . . . . . . . . . . . . . . . . . .   6
+   9.  Implementation Status . . . . . . . . . . . . . . . . . . . .   6
+     9.1.  ZTE Corporation . . . . . . . . . . . . . . . . . . . . .   7
+     9.2.  HPE . . . . . . . . . . . . . . . . . . . . . . . . . . .   7
+     9.3.  Cisco Systems, Inc  . . . . . . . . . . . . . . . . . . .   8
+   10. Acknowledgements  . . . . . . . . . . . . . . . . . . . . . .   9
+   11. References  . . . . . . . . . . . . . . . . . . . . . . . . .   9
+     11.1.  Normative References . . . . . . . . . . . . . . . . . .   9
+     11.2.  Informative References . . . . . . . . . . . . . . . . .  10
+   Authors' Addresses  . . . . . . . . . . . . . . . . . . . . . . .  10
+
+1.  Introduction
+
+   The Bidirectional Forwarding Detection (BFD) protocol [BFD] defines a
+   method for liveness detection of arbitrary paths between systems.
+   The BFD one-hop specification [BFD-1HOP] describes how to use BFD
+   across single hops of IPv4 and IPv6.
+
+   BFD can also be useful on arbitrary paths between systems, which may
+   span multiple network hops and follow unpredictable paths.
+   Furthermore, a pair of systems may have multiple paths between them
+   that may overlap.  This document describes methods for using BFD in
+   such scenarios.
+
+
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 2]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+1.1.  Conventions Used in This Document
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in BCP
+   14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+2.  Applicability
+
+   Please note that BFD is intended as an Operations, Administration,
+   and Maintenance (OAM) mechanism for connectivity check and connection
+   verification.  It is applicable for network-based services (e.g.
+   router-to-router, subscriber-to-gateway, LSP/circuit endpoints, and
+   service appliance failure detection).  In these scenarios it is
+   required that the operator correctly provision the rates at which BFD
+   is transmitted to avoid congestion (e.g link, I/O, CPU) and false
+   failure detection.  It is not applicable for application-to-
+   application failure detection across the Internet because it does not
+   have sufficient capability to do necessary congestion detection and
+   avoidance and therefore cannot prevent congestion collapse.  Host-to-
+   host or application-to-application deployment across the Internet
+   will require the encapsulation of BFD within a transport that
+   provides "TCP-friendly" [TFRC] behavior.
+
+3.  Issues
+
+   There are three primary issues in the use of BFD for multihop paths.
+   The first is security and spoofing; [BFD-1HOP] describes a
+   lightweight method of avoiding spoofing by requiring a Time to Live
+   (TTL)/Hop Limit of 255 on both transmit and receive, but this
+   obviously does not work across multiple hops.  The utilization of BFD
+   authentication addresses this issue.
+
+   The second, more subtle, issue is that of demultiplexing multiple BFD
+   sessions between the same pair of systems to the proper BFD session.
+   In particular, the first BFD packet received for a session may carry
+   a Your Discriminator value of zero, resulting in ambiguity as to
+   which session the packet should be associated.  Once the
+   discriminator values have been exchanged, all further packets are
+   demultiplexed to the proper BFD session solely by the contents of the
+   Your Discriminator field.
+
+
+
+
+
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 3]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+   [BFD-1HOP] addresses this by requiring that multiple sessions
+   traverse independent physical or logical links -- the first packet is
+   demultiplexed based on the link over which it was received.  In the
+   more general case, this scheme cannot work, as two paths over which
+   BFD is running may overlap to an arbitrary degree (including the
+   first and/or last hop).
+
+   Finally, the Echo function MUST NOT be used over multiple hops in any
+   environment where the packet encapsulation or forwarding behavior
+   could cause intermediate nodes to return Echo packets back towards
+   the sender.  In such cases, connectivity through the entire path
+   would not be verified.  In other words, the Echo function MAY be used
+   over multiple hops as long as the environment can ensure the Echo
+   packets won't be returned back by the intermediate nodes, e.g., the
+   Echo packets may be encapsulated as source routing packets to avoid
+   returning back by the intermediate nodes.
+
+4.  Demultiplexing Packets
+
+   There are a number of possibilities for addressing the demultiplexing
+   issue that may be used, depending on the application.
+
+4.1.  Totally Arbitrary Paths
+
+   It may be desired to use BFD for liveness detection over paths for
+   which no part of the route is known (or if known, may not be stable).
+   A straightforward approach to this problem is to limit BFD deployment
+   to a single session between a source/destination address pair.
+   Multiple sessions between the same pair of systems must have at least
+   one endpoint address distinct from one another.
+
+   In this scenario, the initial packet is demultiplexed to the
+   appropriate BFD session based on the source/destination address pair
+   when Your Discriminator is set to zero.
+
+   This approach is appropriate for general connectivity detection
+   between systems over routed paths and is also useful for OSPF Virtual
+   Links [OSPFv2] [OSPFv3].
+
+4.2.  Out-of-Band Discriminator Signaling
+
+   Another approach to the demultiplexing problem is to signal the
+   discriminator values in each direction through an out-of-band
+   mechanism prior to establishing the BFD session.  Once learned, the
+   discriminators are sent as usual in the BFD Control packets; no
+   packets with Your Discriminator set to zero are ever sent.  This
+   method is used by the BFD MPLS specification [BFD-MPLS].
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 4]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+   This approach is advantageous because it allows BFD to be directed by
+   other system components that have knowledge of the paths in use, and
+   from the perspective of BFD implementation it is very simple.
+
+   The disadvantage is that it requires at least some level of BFD-
+   specific knowledge in parts of the system outside of BFD.
+
+4.3.  Unidirectional Links
+
+   Unidirectional links are classified as multihop paths because the
+   return path (which should exist at some level in order to make the
+   link useful) may be arbitrary, and the return paths for BFD sessions
+   protecting parallel unidirectional links may overlap or even be
+   identical.  (If two unidirectional links, one in each direction, are
+   to carry a single BFD session, this can be done using the single-hop
+   approach.)
+
+   Either of the two methods outlined earlier may be used in the
+   unidirectional link case, but a more general solution can be found
+   strictly within BFD and without addressing limitations.
+
+   The approach is similar to the one-hop specification, since the
+   unidirectional link is a single hop.  Let's define the two systems as
+   the Unidirectional Sender and the Unidirectional Receiver.  In this
+   approach, the Unidirectional Sender MUST operate in the Active role
+   (as defined in the base BFD specification), and the Unidirectional
+   Receiver MUST operate in the Passive role.
+
+   In the Passive role, by definition, the Unidirectional Receiver does
+   not transmit any BFD Control packets until it learns the
+   discriminator value in use by the other system (upon receipt of the
+   first BFD Control packet).  The Unidirectional Receiver demultiplexes
+   the first packet to the proper BFD session based on the physical or
+   logical link over which it was received.  This allows the receiver to
+   learn the remote discriminator value, which it then echoes back to
+   the sender in its own (arbitrarily routed) BFD Control packet, after
+   which time all packets are demultiplexed solely by discriminator.
+
+5.  Encapsulation
+
+   The encapsulation of BFD Control packets for multihop application in
+   IPv4 and IPv6 is identical to that defined in [BFD-1HOP], except that
+   the UDP destination port MUST have a value of 4784.  This can aid in
+   the demultiplexing and internal routing of incoming BFD packets.
+
+
+
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 5]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+6.  Authentication
+
+   By their nature, multihop paths expose BFD to spoofing.  As the
+   number of hops increases, the exposure to attack grows.  As such,
+   implementations of BFD SHOULD utilize cryptographic authentication
+   over multihop paths to help mitigate denial-of-service attacks.
+
+7.  IANA Considerations
+
+   Port 4784 has been assigned by IANA for use with BFD Multihop
+   Control.
+
+8.  Security Considerations
+
+   As the number of hops increases, BFD becomes further exposed to
+   attack.  The use of strong forms of authentication is strongly
+   encouraged.
+
+   No additional security issues are raised in this document beyond
+   those that exist in the referenced BFD documents.
+
+9.  Implementation Status
+
+   [Note to the RFC Editor - remove this section before publication, as
+   well as remove the reference to [IMPL].
+
+   This section records the status of known implementations of the
+   protocol defined by this specification at the time of posting of this
+   Internet-Draft, and is based on a proposal described in [IMPL].  The
+   description of implementations in this section is intended to assist
+   the IETF in its decision processes in progressing drafts to RFCs.
+   Please note that the listing of any individual implementation here
+   does not imply endorsement by the IETF.  Furthermore, no effort has
+   been spent to verify the information presented here that was supplied
+   by IETF contributors.  This is not intended as, and must not be
+   construed to be, a catalog of available implementations or their
+   features.  Readers are advised to note that other implementations may
+   exist.
+
+   According to [IMPL], "this will allow reviewers and working groups to
+   assign due consideration to documents that have the benefit of
+   running code, which may serve as evidence of valuable experimentation
+   and feedback that have made the implemented protocols more mature.
+   It is up to the individual working groups to use this information as
+   they see fit".
+
+
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 6]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+9.1.  ZTE Corporation
+
+   *  Organization: ZTE Corporation.
+
+   *  Implementation: ZTE Software Release ZXROSNGV15.10.10 used by
+      multiple types of ZTE Routers like ZTE ZXR10 M6000-4SE.
+
+   *  Maturity Level: Widely used in general terms.
+
+   *  Coverage: Partial.
+
+      The details of implemented features are as follows:
+
+      1.  Supported "MUST" level features - Section 4.3 "Unidirectional
+          Links" and Section 5 "Encapsulation".
+
+      2.  Supported "SHOULD" level features - Section 6
+          "Authentication".  The BFD authentication is implemented but
+          not widely used.
+
+      3.  Supported "MAY" level features - N/A.
+
+      The details of unimplemented features are as follows:
+
+      1.  Unsupported "MUST" level features - Section 3 "Issues".  The
+          unaffiliated BFD Echo is implemented when the Echo packets are
+          encapsulated within an SRH, which means the Echo function may
+          be used over multiple hops.
+
+      2.  Unsupported "SHOULD" level features - None.
+
+      3.  Unsupported "MAY" level features - N/A.
+
+   *  Version: RFC5883
+
+   *  Licensing: N/A
+
+   *  Implementation experience: As to BFD Echo function, affiliated BFD
+      Echo is not implemented, and unaffiliated BFD Echo is implemented.
+
+   *  Contact: Zhao Yanhua - zhao.yanhua3@zte.com.cn
+
+   *  Last updated: May 13, 2026
+
+9.2.  HPE
+
+   *  Organization: HPE
+
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 7]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+   *  Implementation: Junos OS BFD Implementation
+
+   *  Maturity Level: Mature
+
+   *  Coverage:
+
+      The details of implemented features are as follows:
+
+      -  Section 3.  Issues - Implemented.
+
+      -  Section 4.1.  Totally Arbitrary Paths - Implememented.
+
+      -  Section 4.2.  Out-of-band discriminator signaling - Partially
+         implemented, available only for MPLS LSPs.
+
+      -  Section 4.3.  Unidirectional links - Partially implemented,
+         avialable only for MPLS LSPs.
+
+      -  Section 5.  Encapsulation Details - Implemented.
+
+      -  Section 6.  Authentication - Implemented.
+
+   *  Version: RFC 5883
+
+   *  Licensing: Proprietary
+
+   *  Implementation experience: N/A
+
+   *  Contact: Santhi Raju Challapalli, Email: santhi-
+      raju.challapalli@hpe.com
+
+   *  Last updated: 4 August, 2026
+
+9.3.  Cisco Systems, Inc
+
+   *  Organization: Cisco Systems, Inc
+
+   *  Implementation Name:
+
+      -  IOS XR Version 4.0
+
+      -  IOS XE Version 12.0(31)S2
+
+      -  IOS NX Version 5.0(2)
+
+   *  Maturity: Widely used in general terms.
+
+   *  Coverage:
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 8]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+      -  For each section, indicate if implemented or not.
+
+      -  Section 3.  Issues - Implemented.
+
+      -  Section 4.1.  Totally Arbitrary Paths - Implememented.
+
+      -  Section 4.2.  Out-of-band discriminator signaling - Partially
+         implemented, available only for MPLS LSPs.
+
+      -  Section 4.3.  Unidirectional links - Partially implemented,
+         avialable only for MPLS LSPs.
+
+      -  Section 5.  Encapsulation Details - Implemented.
+
+      -  Section 6.  Authentication - Implemented.
+
+   *  Version: RFC 5883
+
+   *  Licensing: Proprietary
+
+   *  Implementation experience: None.
+
+   *  Contact Information: Rajaguru Veluchamy, Email: rvelucha@cisco.com
+
+   *  Date: Dec 01, 2026
+
+10.  Acknowledgements
+
+   The authors would like to acknowledge Jeffrey Haas, Reshad Rahman,
+   and Ketan Talaulikar for their guidance on this work.
+
+11.  References
+
+11.1.  Normative References
+
+   [BFD]      Katz, D. and D. Ward, "Bidirectional Forwarding Detection
+              (BFD)", RFC 5880, DOI 10.17487/RFC5880, June 2010,
+              <https://www.rfc-editor.org/info/rfc5880>.
+
+   [BFD-1HOP] Katz, D. and D. Ward, "Bidirectional Forwarding Detection
+              (BFD) for IPv4 and IPv6 (Single Hop)", RFC 5881,
+              DOI 10.17487/RFC5881, June 2010,
+              <https://www.rfc-editor.org/info/rfc5881>.
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/info/rfc2119>.
+
+
+
+Katz, et al.               Expires 4 June 2027                  [Page 9]
+
+Internet-Draft           BFD for Multihop Paths            December 2026
+
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/info/rfc8174>.
+
+11.2.  Informative References
+
+   [BFD-MPLS] Aggarwal, R., Kompella, K., Nadeau, T., and G. Swallow,
+              "Bidirectional Forwarding Detection (BFD) for MPLS Label
+              Switched Paths (LSPs)", RFC 5884, DOI 10.17487/RFC5884,
+              June 2010, <https://www.rfc-editor.org/info/rfc5884>.
+
+   [IMPL]     Sheffer, Y. and A. Farrel, "Improving Awareness of Running
+              Code: The Implementation Status Section", BCP 205,
+              RFC 7942, DOI 10.17487/RFC7942, July 2016,
+              <https://www.rfc-editor.org/info/rfc7942>.
+
+   [OSPFv2]   Moy, J., "OSPF Version 2", STD 54, RFC 2328,
+              DOI 10.17487/RFC2328, April 1998,
+              <https://www.rfc-editor.org/info/rfc2328>.
+
+   [OSPFv3]   Coltun, R., Ferguson, D., Moy, J., and A. Lindem, "OSPF
+              for IPv6", RFC 5340, DOI 10.17487/RFC5340, July 2008,
+              <https://www.rfc-editor.org/info/rfc5340>.
+
+   [TFRC]     Floyd, S., Handley, M., Padhye, J., and J. Widmer, "TCP
+              Friendly Rate Control (TFRC): Protocol Specification",
+              RFC 5348, DOI 10.17487/RFC5348, September 2008,
+              <https://www.rfc-editor.org/info/rfc5348>.
+
+Authors' Addresses
+
+   Dave Katz
+   HPE
+   United States of America
+   Email: david.katz@hpe.com
+
+
+   Dave Ward
+   United States of America
+   Email: dward@bgp.nu
+
+
+   Xiao Min (editor)
+   ZTE Corp.
+   Nanjing
+   China
+   Email: xiao.min2@zte.com.cn
+
+
+
+
+Katz, et al.               Expires 4 June 2027                 [Page 10]
